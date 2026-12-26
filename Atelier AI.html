@@ -1,0 +1,825 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Atelier AI - Il mio Armadio Digitale</title>
+<meta name="claude:search" content="Armadio digitale in italiano: capi, lavagna per comporre outfit, ricerca per mood, planner settimanale e statistiche. Stile editoriale panna e nero.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..600;1,6..96,400..600&family=Jost:wght@300..600&display=swap">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script>tailwind.config={theme:{extend:{colors:{paper:'#F8F5EF',ink:'#22211F',mute:'#736D64',line:'#E4DED3'},fontFamily:{sans:['Jost','Futura','system-ui','sans-serif']},boxShadow:{soft:'0 2px 18px rgba(60,48,34,.07)',lift:'0 14px 34px rgba(60,48,34,.14)'}}}}</script>
+<style>
+/* layout: barra laterale su desktop, barra in basso su telefono. Tema chiaro unico, come richiesto. */
+:root{color-scheme:light}
+html,body,#root{min-height:100%}
+body{background:#F8F5EF;color:#22211F;font-family:Jost,Futura,system-ui,sans-serif}
+.serif{font-family:'Bodoni Moda','Bodoni 72',Didot,Georgia,serif;letter-spacing:-.01em}
+.gutter{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.botnav{padding-bottom:env(safe-area-inset-bottom,0px)}
+.gridbg{background-color:#fff;background-image:linear-gradient(#f0eeea 1px,transparent 1px),linear-gradient(90deg,#f0eeea 1px,transparent 1px);background-size:28px 28px;border:1px solid #E4DED3}
+.noscroll{scrollbar-width:none}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #22211F;outline-offset:2px}
+@keyframes rise{from{opacity:.2;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes dropin{0%{opacity:0;transform:translateY(-26px) scale(1.12)}65%{opacity:1;transform:translateY(3px) scale(.98)}100%{transform:none}}
+@keyframes pop{0%{transform:scale(.4)}70%{transform:scale(1.15)}100%{transform:scale(1)}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes scan{0%{top:0}50%{top:100%}100%{top:0}}
+.rise{animation:rise .35s ease both}.drop-in{animation:dropin .5s cubic-bezier(.2,.8,.3,1) both}.pop{animation:pop .3s ease both}.fade{animation:fade .2s both}
+.scanline{position:absolute;left:0;right:0;height:2px;background:#22211F;box-shadow:0 0 18px 6px rgba(201,175,139,.8);animation:scan 1.6s ease-in-out infinite}
+.scanveil{background:repeating-linear-gradient(0deg,transparent 0 11px,rgba(34,33,31,.07) 11px 12px),repeating-linear-gradient(90deg,transparent 0 11px,rgba(34,33,31,.07) 11px 12px)}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}}
+</style>
+</head>
+<body style="margin:0">
+<div id="root"><p style="padding:24px">Apro l'atelier…</p></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script>
+const { useState, useEffect, useMemo, useRef } = React;
+const CATS = [
+  { id: "top", label: "Top e maglie", one: "Top" },
+  { id: "bottom", label: "Pantaloni e gonne", one: "Pantaloni / Gonna" },
+  { id: "outer", label: "Capispalla", one: "Capospalla" },
+  { id: "shoes", label: "Scarpe", one: "Scarpe" },
+  { id: "acc", label: "Accessori", one: "Accessorio" }
+];
+const COLORS = {
+  Nero: "#232325",
+  Bianco: "#F3F1EC",
+  Panna: "#E9DFCB",
+  Beige: "#C9AF8B",
+  Cammello: "#A97C50",
+  Marrone: "#6B4632",
+  Grigio: "#8E8D8A",
+  Blu: "#2E4264",
+  Denim: "#6F8CAB",
+  Verde: "#6E7658",
+  Rosso: "#9B2F2F",
+  Rosa: "#D9A7A7",
+  Giallo: "#D8B24A",
+  Viola: "#6F5578"
+};
+const NEUTRALS = ["Nero", "Bianco", "Panna", "Beige", "Cammello", "Marrone", "Grigio", "Blu", "Denim"];
+const SEASONS = ["Primavera", "Estate", "Autunno", "Inverno"];
+const STYLES = ["Casual", "Old Money", "Streetwear", "Ufficio", "Parigino", "Serale"];
+const SHAPES = {
+  top: [["tshirt", "T-shirt"], ["shirt", "Camicia"], ["sweater", "Maglione"], ["tank", "Canotta"]],
+  bottom: [["trousers", "Pantaloni"], ["jeans", "Jeans"], ["skirt", "Gonna"], ["shorts", "Shorts"]],
+  outer: [["trench", "Trench"], ["blazer", "Blazer"], ["coat", "Cappotto"], ["puffer", "Piumino"]],
+  shoes: [["sneaker", "Sneakers"], ["loafer", "Mocassini"], ["boot", "Stivaletti"], ["heel", "Décolleté"]],
+  acc: [["bag", "Borsa"], ["tote", "Tote bag"], ["scarf", "Sciarpa"], ["glasses", "Occhiali"], ["belt", "Cintura"], ["cap", "Cappello"], ["watch", "Orologio"], ["umbrella", "Ombrello"], ["jewel", "Gioiello"]]
+};
+const DAYS = ["Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato", "Domenica"];
+const WEATHER = [
+  { t: 14, label: "Nuvoloso", icon: "Cloud", season: "Autunno", rain: false },
+  { t: 9, label: "Pioggia", icon: "CloudRain", season: "Inverno", rain: true },
+  { t: 4, label: "Freddo e sereno", icon: "Snowflake", season: "Inverno", rain: false },
+  { t: 21, label: "Soleggiato", icon: "Sun", season: "Primavera", rain: false },
+  { t: 30, label: "Caldo", icon: "ThermometerSun", season: "Estate", rain: false }
+];
+const P = "Primavera", E = "Estate", A = "Autunno", I = "Inverno";
+const C = (id, name, cat, shape, color, seasons, styles, price, wears) => ({ id, name, cat, shape, color, hex: COLORS[color], seasons, styles, price, wears });
+const DEMO_ITEMS = [
+  C("t1", "T-shirt bianca in cotone", "top", "tshirt", "Bianco", [P, E, A], ["Casual", "Streetwear", "Parigino"], 25, 34),
+  C("t2", "Camicia Oxford celeste", "top", "shirt", "Denim", [P, E, A], ["Ufficio", "Old Money"], 69, 18),
+  C("t3", "Maglione a trecce panna", "top", "sweater", "Panna", [A, I], ["Old Money", "Casual", "Parigino"], 95, 12),
+  C("t4", "Dolcevita nero", "top", "sweater", "Nero", [A, I], ["Ufficio", "Serale", "Parigino"], 55, 21),
+  C("t5", "Canotta in seta rosso vino", "top", "tank", "Rosso", [P, E], ["Serale"], 60, 0),
+  C("b1", "Jeans dritti lavaggio medio", "bottom", "jeans", "Denim", [P, A, I], ["Casual", "Streetwear", "Parigino"], 89, 41),
+  C("b2", "Pantaloni sartoriali grigi", "bottom", "trousers", "Grigio", [P, A, I], ["Ufficio", "Old Money"], 110, 16),
+  C("b3", "Gonna midi nera", "bottom", "skirt", "Nero", [P, E, A, I], ["Serale", "Ufficio", "Parigino"], 75, 9),
+  C("b4", "Chino beige", "bottom", "trousers", "Beige", [P, E, A], ["Old Money", "Casual", "Ufficio"], 65, 14),
+  C("b5", "Shorts in lino", "bottom", "shorts", "Panna", [E], ["Casual"], 45, 6),
+  C("o1", "Trench classico", "outer", "trench", "Beige", [P, A], ["Parigino", "Old Money", "Ufficio"], 220, 19),
+  C("o2", "Blazer blu navy", "outer", "blazer", "Blu", [P, A, I], ["Ufficio", "Old Money", "Serale"], 160, 11),
+  C("o3", "Cappotto in lana cammello", "outer", "coat", "Cammello", [A, I], ["Old Money", "Parigino", "Ufficio"], 290, 15),
+  C("o4", "Piumino nero corto", "outer", "puffer", "Nero", [I], ["Streetwear", "Casual"], 140, 22),
+  C("s1", "Sneakers bianche in pelle", "shoes", "sneaker", "Bianco", [P, E, A], ["Casual", "Streetwear"], 120, 48),
+  C("s2", "Mocassini testa di moro", "shoes", "loafer", "Marrone", [P, E, A], ["Old Money", "Ufficio", "Parigino"], 135, 17),
+  C("s3", "Stivaletti neri", "shoes", "boot", "Nero", [A, I], ["Casual", "Parigino", "Streetwear"], 150, 26),
+  C("s4", "Décolleté nere", "shoes", "heel", "Nero", [P, E, A], ["Serale", "Ufficio"], 99, 0),
+  C("a1", "Borsa a mano in cuoio", "acc", "bag", "Cammello", [P, E, A, I], ["Old Money", "Ufficio", "Parigino"], 180, 30),
+  C("a2", "Occhiali da sole neri", "acc", "glasses", "Nero", [P, E], ["Parigino", "Casual", "Serale"], 90, 13),
+  C("a3", "Sciarpa in lana grigia", "acc", "scarf", "Grigio", [A, I], ["Casual", "Parigino"], 40, 8),
+  C("a4", "Cintura in pelle", "acc", "belt", "Marrone", [P, E, A, I], ["Old Money", "Ufficio", "Casual"], 45, 24),
+  C("a5", "Cappellino verde salvia", "acc", "cap", "Verde", [P, E], ["Streetwear", "Casual"], 28, 0)
+];
+const DEMO_LOOKS = [
+  { id: "l1", name: "Lunedì in studio", rating: 4, occasion: "Ufficio", items: ["o2", "t2", "b2", "s2", "a1"], offsets: {} },
+  { id: "l2", name: "Passeggiata parigina", rating: 5, occasion: "Tempo libero", items: ["o1", "t1", "b1", "s3", "a2"], offsets: {} },
+  { id: "l3", name: "Domenica morbida", rating: 4, occasion: "Weekend", items: ["t3", "b4", "s1", "a4"], offsets: {} }
+];
+const DEMO = () => ({ items: DEMO_ITEMS, looks: DEMO_LOOKS, plan: { 0: "l1", 2: "l2" } });
+const M = (name, shape, color, price, why) => ({ name, shape, color, price, why });
+const VIBES = [
+  {
+    id: "caffe",
+    label: "Caffè al bar in centro",
+    icon: "Coffee",
+    keys: ["caffe", "bar", "colazione", "cappuccino", "centro", "brunch"],
+    styles: ["Parigino", "Casual", "Old Money"],
+    colors: ["Beige", "Panna", "Marrone", "Cammello", "Denim", "Bianco"],
+    season: null,
+    text: "Toni di latte e tostatura, tagli rilassati, un solo dettaglio curato.",
+    missing: [M("Tote in tela écru", "tote", "Panna", 29, "Tiene giornale e portafoglio senza irrigidire il look."), M("Basco in lana cammello", "cap", "Cammello", 35, "Richiama i toni caldi del caffè."), M("Orecchini a cerchio dorati", "jewel", "Giallo", 40, "Un punto luce vicino al viso.")]
+  },
+  {
+    id: "pioggia",
+    label: "Giornata di pioggia",
+    icon: "CloudRain",
+    keys: ["pioggia", "piove", "ombrello", "temporale", "grigio"],
+    styles: ["Casual", "Parigino"],
+    colors: ["Grigio", "Blu", "Nero", "Beige"],
+    season: "Autunno",
+    needOuter: true,
+    text: "Strati caldi, colori fumo e scarpe che non temono le pozzanghere.",
+    missing: [M("Stivali in gomma neri", "boot", "Nero", 69, "Proteggono i piedi e restano sobri."), M("Ombrello blu notte", "umbrella", "Blu", 32, "Coordinato ai capi scuri che hai già."), M("Impermeabile oliva", "trench", "Verde", 130, "Un capospalla idrorepellente per i giorni peggiori.")]
+  },
+  {
+    id: "parigi",
+    label: "Aesthetic parigino",
+    icon: "Croissant",
+    keys: ["parigi", "parigino", "francese", "paris", "chic", "libro"],
+    styles: ["Parigino"],
+    colors: ["Nero", "Bianco", "Beige", "Denim", "Rosso"],
+    season: null,
+    text: "Pochi capi, proporzioni giuste, aria di non averci pensato troppo.",
+    missing: [M("Foulard di seta rosso", "scarf", "Rosso", 45, "Accende una base neutra."), M("Ballerine nere", "loafer", "Nero", 85, "La scarpa piatta che sta con jeans e gonne."), M("Maglia a righe marinière", "sweater", "Blu", 49, "Il classico che ancora non hai.")]
+  },
+  {
+    id: "aperitivo",
+    label: "Aperitivo al tramonto",
+    icon: "Wine",
+    keys: ["aperitivo", "tramonto", "spritz", "cocktail", "cena", "sera", "appuntamento", "festa", "drink"],
+    styles: ["Serale", "Parigino"],
+    colors: ["Rosso", "Nero", "Cammello", "Panna", "Rosa"],
+    season: null,
+    text: "Un colore caldo, tessuti fluidi, accessori che prendono la luce.",
+    missing: [M("Pochette in raso", "bag", "Nero", 55, "Più leggera della borsa da giorno."), M("Collana dorata sottile", "jewel", "Giallo", 48, "Illumina scollature e dolcevita."), M("Sandali cuoio con tacco", "heel", "Cammello", 95, "Si sposano con le tonalità del tramonto.")]
+  },
+  {
+    id: "office",
+    label: "Minimalist Office",
+    icon: "Briefcase",
+    keys: ["office", "ufficio", "lavoro", "riunione", "colloquio", "minimal", "laptop"],
+    styles: ["Ufficio", "Old Money"],
+    colors: ["Grigio", "Blu", "Nero", "Bianco", "Panna"],
+    season: null,
+    text: "Linee pulite e palette fredda, con una nota di pelle.",
+    missing: [M("Borsa porta laptop nera", "tote", "Nero", 140, "Ordinata e capiente."), M("Camicia bianca in popeline", "shirt", "Bianco", 55, "La base che moltiplica le combinazioni."), M("Orologio con cinturino in pelle", "watch", "Marrone", 120, "Chiude il polsino con discrezione.")]
+  },
+  {
+    id: "weekend",
+    label: "Weekend streetwear",
+    icon: "Headphones",
+    keys: ["weekend", "street", "concerto", "musica", "cuffie", "skate", "citta"],
+    styles: ["Streetwear", "Casual"],
+    colors: ["Nero", "Bianco", "Verde", "Denim"],
+    season: null,
+    text: "Volumi comodi, contrasti netti, sneakers al centro.",
+    missing: [M("Felpa girocollo grigia", "sweater", "Grigio", 60, "Lo strato comodo che manca."), M("Zaino nero in nylon", "tote", "Nero", 65, "Funzionale e coerente."), M("Sneakers retrò verdi", "sneaker", "Verde", 110, "Un tocco di colore sui jeans.")]
+  },
+  {
+    id: "mare",
+    label: "Passeggiata al mare",
+    icon: "Waves",
+    keys: ["mare", "spiaggia", "estate", "vacanza", "sole", "gelato"],
+    styles: ["Casual", "Parigino"],
+    colors: ["Bianco", "Panna", "Denim", "Beige"],
+    season: "Estate",
+    text: "Lino, chiari naturali e niente di stretto.",
+    missing: [M("Borsa in paglia", "tote", "Beige", 39, "Texture estiva sui neutri chiari."), M("Sandali in cuoio", "loafer", "Cammello", 70, "Freschi e ordinati."), M("Camicia in lino bianca", "shirt", "Bianco", 50, "Si porta aperta sopra la canotta.")]
+  }
+];
+const uid = () => "x" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+const KEY = "atelier-ai-v1";
+const load = () => {
+  try {
+    const d = JSON.parse(localStorage.getItem(KEY));
+    if (d && Array.isArray(d.items)) return d;
+  } catch (e) {
+  }
+  return DEMO();
+};
+const save = (d) => {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(d));
+    return true;
+  } catch (e) {
+    return false;
+  }
+};
+const norm = (s) => (s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const rnd = (a) => a[Math.floor(Math.random() * a.length)];
+function scoreOutfit(list, ctx) {
+  let s = Math.random() * 2.5;
+  list.forEach((i) => {
+    if (ctx.season) s += i.seasons.includes(ctx.season) ? 3 : -5;
+    if (ctx.styles) s += i.styles.some((x) => ctx.styles.includes(x)) ? 3 : -1;
+    if (ctx.colors && ctx.colors.includes(i.color)) s += 1.5;
+    if (ctx.boostUnused && i.wears === 0) s += 1;
+  });
+  const accents = new Set(list.filter((i) => !NEUTRALS.includes(i.color)).map((i) => i.color));
+  if (accents.size > 1) s -= 6 * (accents.size - 1);
+  STYLES.forEach((st) => {
+    const n = list.filter((i) => i.styles.includes(st)).length;
+    if (n >= list.length - 1) s += 2;
+  });
+  return s;
+}
+function buildOutfit(items, ctx = {}) {
+  const by = (c) => items.filter((i) => i.cat === c);
+  const wantOuter = ctx.outer ?? (ctx.season ? ctx.season === "Inverno" || ctx.season === "Autunno" : Math.random() < 0.5);
+  let best = [], bs = -1e9;
+  for (let k = 0; k < 220; k++) {
+    const pick = [];
+    const forced = ctx.force ? items.find((i) => i.id === ctx.force) : null;
+    ["outer", "top", "bottom", "shoes", "acc"].forEach((c) => {
+      if (forced && forced.cat === c) {
+        pick.push(forced);
+        return;
+      }
+      if (c === "outer" && !wantOuter) return;
+      const pool = by(c);
+      if (pool.length) pick.push(rnd(pool));
+    });
+    const sc = scoreOutfit(pick, ctx);
+    if (sc > bs) {
+      bs = sc;
+      best = pick;
+    }
+  }
+  return best.map((i) => i.id);
+}
+function layoutFor(list) {
+  const pos = {};
+  const hasOuter = list.some((i) => i.cat === "outer"), hasTop = list.some((i) => i.cat === "top");
+  let a = 0;
+  list.forEach((i) => {
+    if (i.cat === "outer") pos[i.id] = { x: hasTop ? 27 : 45, y: 24, w: 48, z: 2 };
+    else if (i.cat === "top") pos[i.id] = { x: hasOuter ? 64 : 45, y: 23, w: hasOuter ? 41 : 50, z: 3 };
+    else if (i.cat === "bottom") pos[i.id] = { x: 45, y: 57, w: 47, z: 1 };
+    else if (i.cat === "shoes") pos[i.id] = { x: 45, y: 87, w: 28, z: 4 };
+    else {
+      pos[i.id] = { x: 83, y: 47 + a * 18, w: 22, z: 5 };
+      a++;
+    }
+  });
+  return pos;
+}
+function Icon({ name, size = 18, className = "", fill = "none" }) {
+  const n = window.lucide && lucide.icons[name];
+  if (!n) return /* @__PURE__ */ React.createElement("span", { style: { display: "inline-block", width: size, height: size } });
+  const kids = n[0] === "svg" ? n[2] : n;
+  return /* @__PURE__ */ React.createElement("svg", { width: size, height: size, viewBox: "0 0 24 24", fill, stroke: "currentColor", strokeWidth: "1.6", strokeLinecap: "round", strokeLinejoin: "round", className, "aria-hidden": "true" }, kids.map(([tag, attrs], k) => React.createElement(tag, { key: k, ...attrs })));
+}
+function Garment({ shape, hex }) {
+  const light = ["#F3F1EC", "#E9DFCB"].includes(hex);
+  const line = light ? "rgba(40,36,32,.32)" : "rgba(255,255,255,.28)";
+  const edge = light ? "rgba(40,36,32,.28)" : "rgba(0,0,0,.25)";
+  const B = (d) => /* @__PURE__ */ React.createElement("path", { d, fill: hex, stroke: edge, strokeWidth: "1.5", strokeLinejoin: "round" });
+  const L = (d, dash) => /* @__PURE__ */ React.createElement("path", { d, fill: "none", stroke: line, strokeWidth: "1.6", strokeLinecap: "round", strokeDasharray: dash });
+  const S = (d) => /* @__PURE__ */ React.createElement("path", { d, fill: "#000", opacity: ".12" });
+  const dot = (x, y, r = 2.6) => /* @__PURE__ */ React.createElement("circle", { cx: x, cy: y, r, fill: line, stroke: edge });
+  const g = {
+    tshirt: /* @__PURE__ */ React.createElement(React.Fragment, null, B("M70 30 Q100 48 130 30 L178 55 L162 92 L142 84 L144 172 Q100 178 56 172 L58 84 L38 92 L22 55 Z"), L("M70 30 Q100 56 130 30"), L("M58 84 L60 60 M142 84 L140 60"), L("M58 164 Q100 170 142 164", "3 4")),
+    shirt: /* @__PURE__ */ React.createElement(React.Fragment, null, B("M72 26 L100 36 L128 26 L160 40 L182 140 L160 146 L144 78 L146 174 Q100 182 54 174 L56 78 L40 146 L18 140 L40 40 Z"), B("M72 26 L100 36 L88 58 L68 40 Z"), B("M128 26 L100 36 L112 58 L132 40 Z"), L("M100 38 L100 178"), [70, 94, 118, 142].map((y) => /* @__PURE__ */ React.createElement(React.Fragment, { key: y }, dot(105, y))), L("M116 74 h20 v18 h-20 z")),
+    sweater: /* @__PURE__ */ React.createElement(React.Fragment, null, B("M76 26 Q100 34 124 26 L152 38 L184 152 L162 158 L144 84 L145 176 L55 176 L56 84 L38 158 L16 152 L48 38 Z"), B("M76 16 Q100 24 124 16 L124 32 Q100 44 76 32 Z"), L("M55 164 H145 M20 141 L40 147 M180 141 L160 147"), L("M84 56 q10 10 0 20 q-10 10 0 20 q10 10 0 20 q-10 10 0 20 M116 56 q-10 10 0 20 q10 10 0 20 q-10 10 0 20 q10 10 0 20")),
+    tank: /* @__PURE__ */ React.createElement(React.Fragment, null, B("M68 30 L80 30 Q100 74 120 30 L132 30 Q134 66 150 80 L156 172 Q100 182 44 172 L50 80 Q66 66 68 30 Z"), L("M80 32 Q100 80 120 32"), S("M112 90 L124 174 L140 173 L122 88 Z")),
+    trousers: /* @__PURE__ */ React.createElement(React.Fragment, null, B("M62 12 H138 L156 190 L118 192 L100 72 L82 192 L44 190 Z"), L("M62 26 H138"), L("M100 26 V72"), L("M76 44 L64 184 M124 44 L136 184"), L("M66 30 L80 48 M134 30 L120 48")),
+    jeans: /* @__PURE__ */ React.createElement(React.Fragment, null, B("M62 12 H138 L150 190 L112 192 L100 76 L88 192 L50 190 Z"), L("M62 26 H138"), L("M100 26 V76 M100 62 q12 -4 12 -36"), L("M66 46 Q84 46 88 28 M134 46 Q116 46 112 28", "3 3"), L("M51 180 L89 182 M149 180 L111 182", "3 3"), dot(106, 19, 3.5)),
+    skirt: /* @__PURE__ */ React.createElement(React.Fragment, null, B("M68 36 H132 L168 170 Q100 188 32 170 Z"), L("M68 50 H132"), S("M88 52 L70 176 L88 179 L98 52 Z"), S("M112 52 L130 177 L146 174 L120 52 Z")),
+    shorts: /* @__PURE__ */ React.createElement(React.Fragment, null, B("M56 50 H144 L162 142 L112 150 L100 100 L88 150 L38 142 Z"), L("M56 64 H144 M100 64 V100"), L("M42 130 L90 138 M158 130 L110 138", "3 3")),
+    trench: /* @__PURE__ */ React.createElement(React.Fragment, null, B("M74 18 L100 34 L126 18 L158 34 L184 150 L162 156 L146 78 L160 188 Q100 196 40 188 L54 78 L38 156 L16 150 L42 34 Z"), B("M74 18 L100 34 L96 84 L62 52 L72 46 Z"), B("M126 18 L100 34 L104 84 L138 52 L128 46 Z"), B("M50 106 H150 V118 H50 Z"), B("M104 116 L116 150 L106 153 L96 118 Z"), [[82, 92], [118, 92], [82, 136], [118, 140]].map(([x, y]) => /* @__PURE__ */ React.createElement(React.Fragment, { key: x + "-" + y }, dot(x, y, 3.4))), L("M100 118 V190")),
+    blazer: /* @__PURE__ */ React.createElement(React.Fragment, null, B("M72 22 L100 100 L128 22 L160 38 L182 156 L160 160 L146 82 L150 176 L104 180 L100 170 L96 180 L50 176 L54 82 L40 160 L18 156 L40 38 Z"), B("M72 22 L100 100 L68 70 L78 62 L64 52 Z"), B("M128 22 L100 100 L132 70 L122 62 L136 52 Z"), dot(100, 116, 3.5), dot(100, 142, 3.5), L("M62 132 h24 M114 132 h24 M118 92 h18")),
+    coat: /* @__PURE__ */ React.createElement(React.Fragment, null, B("M72 16 L100 40 L128 16 L160 34 L184 154 L160 159 L146 80 L154 192 H46 L54 80 L40 159 L16 154 L40 34 Z"), B("M72 16 L100 40 L100 92 L60 58 L74 48 Z"), B("M128 16 L100 40 L100 92 L140 58 L126 48 Z"), L("M100 92 V192"), dot(90, 108, 4), dot(90, 136, 4), L("M62 128 L70 152 M138 128 L130 152")),
+    puffer: /* @__PURE__ */ React.createElement(React.Fragment, null, B("M70 30 Q100 18 130 30 L160 44 Q190 100 182 150 L156 156 L146 90 L150 164 Q100 174 50 164 L54 90 L44 156 L18 150 Q10 100 40 44 Z"), B("M72 20 Q100 8 128 20 L128 40 Q100 30 72 40 Z"), L("M46 66 Q100 76 154 66 M52 98 Q100 108 148 98 M52 130 Q100 140 148 130 M100 36 V168")),
+    sneaker: /* @__PURE__ */ React.createElement(React.Fragment, null, B("M24 126 Q30 82 62 80 L80 98 L104 82 Q132 120 174 128 Q188 134 182 148 H26 Z"), /* @__PURE__ */ React.createElement("path", { d: "M22 144 H184 Q184 164 164 164 H36 Q22 164 22 144Z", fill: "#E4E0D8", stroke: "rgba(40,36,32,.3)", strokeWidth: "1.5" }), L("M84 102 l18 14 M94 94 l18 16 M106 92 l14 16"), L("M40 130 Q70 128 80 146")),
+    loafer: /* @__PURE__ */ React.createElement(React.Fragment, null, B("M26 112 Q52 96 78 112 Q112 112 150 122 Q186 130 182 150 H28 Q18 130 26 112 Z"), B("M84 112 L116 118 L112 134 L78 128 Z"), /* @__PURE__ */ React.createElement("path", { d: "M24 150 H182 V160 H136 V156 H66 V166 H28Z", fill: "#2b221d" }), L("M36 112 Q56 124 76 114")),
+    boot: /* @__PURE__ */ React.createElement(React.Fragment, null, B("M52 44 H108 L112 106 Q128 130 168 136 Q184 142 180 160 H52 Q44 110 52 44 Z"), /* @__PURE__ */ React.createElement("path", { d: "M50 158 H181 V170 H120 L110 162 H82 V172 H50Z", fill: "#171513" }), B("M68 48 H92 L88 108 H74 Z"), L("M54 56 H106")),
+    heel: /* @__PURE__ */ React.createElement(React.Fragment, null, B("M30 74 Q58 118 108 134 Q132 112 150 124 Q182 140 184 158 Q146 162 122 156 Q70 146 46 122 Q28 100 30 74 Z"), B("M36 104 L48 120 L40 168 L33 168 Z"), L("M36 82 Q62 120 108 138")),
+    bag: /* @__PURE__ */ React.createElement(React.Fragment, null, L(""), /* @__PURE__ */ React.createElement("path", { d: "M68 84 Q68 36 100 36 Q132 36 132 84", fill: "none", stroke: hex, strokeWidth: "10" }), B("M42 80 H158 L172 162 Q100 172 28 162 Z"), B("M42 80 H158 L154 112 Q100 128 46 112 Z"), /* @__PURE__ */ React.createElement("rect", { x: "92", y: "108", width: "16", height: "16", rx: "3", fill: "#C8A45C" })),
+    tote: /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("path", { d: "M68 80 V54 Q68 24 100 24 Q132 24 132 54 V80", fill: "none", stroke: hex, strokeWidth: "8" }), /* @__PURE__ */ React.createElement("path", { d: "M68 80 V54 Q68 24 100 24 Q132 24 132 54 V80", fill: "none", stroke: edge, strokeWidth: "1" }), B("M40 72 H160 L170 180 H30 Z"), L("M44 84 H156", "4 4"), L("M68 72 V100 M132 72 V100")),
+    scarf: /* @__PURE__ */ React.createElement(React.Fragment, null, B("M62 38 Q100 12 138 38 Q130 62 114 72 L140 172 L108 180 L96 90 L84 162 L54 156 L82 72 Q66 60 62 38 Z"), S("M80 42 Q100 62 122 42 Q102 30 80 42Z"), L("M57 146 L85 152 M108 168 L138 160"), L("M58 158 l-3 14 M68 161 l-2 14 M78 163 l-1 14 M112 181 l3 13 M124 178 l4 13 M136 175 l5 12")),
+    glasses: /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("g", { fill: hex, stroke: hex, strokeWidth: "7" }, /* @__PURE__ */ React.createElement("path", { d: "M24 86 Q60 76 92 90 Q90 134 60 134 Q28 132 24 86Z", fillOpacity: ".8" }), /* @__PURE__ */ React.createElement("path", { d: "M176 86 Q140 76 108 90 Q110 134 140 134 Q172 132 176 86Z", fillOpacity: ".8" }), /* @__PURE__ */ React.createElement("path", { d: "M92 92 Q100 84 108 92 M24 88 L10 80 M176 88 L190 80", fill: "none" })), /* @__PURE__ */ React.createElement("path", { d: "M40 96 q10 -6 22 -4 M124 96 q10 -6 22 -4", stroke: "#fff", opacity: ".4", strokeWidth: "4", fill: "none" })),
+    belt: /* @__PURE__ */ React.createElement(React.Fragment, null, B("M16 88 H184 L190 100 L184 112 H16 Z"), /* @__PURE__ */ React.createElement("rect", { x: "42", y: "78", width: "38", height: "44", rx: "6", fill: "none", stroke: "#B9975B", strokeWidth: "7" }), /* @__PURE__ */ React.createElement("path", { d: "M58 100 H88", stroke: "#B9975B", strokeWidth: "5" }), [120, 136, 152].map((x) => /* @__PURE__ */ React.createElement("circle", { key: x, cx: x, cy: "100", r: "2.5", fill: "#1c1917", opacity: ".6" })), L("M94 93 H178 M94 107 H178", "3 4")),
+    cap: /* @__PURE__ */ React.createElement(React.Fragment, null, B("M46 120 Q42 56 102 52 Q156 56 154 116 Z"), B("M46 116 Q104 102 154 114 Q188 122 190 140 Q146 126 100 132 Q62 136 46 130 Z"), L("M102 54 Q76 74 74 110 M102 54 Q130 76 130 108"), dot(102, 50, 6)),
+    watch: /* @__PURE__ */ React.createElement(React.Fragment, null, B("M82 18 H118 L122 72 H78 Z"), B("M78 128 H122 L118 182 H82 Z"), /* @__PURE__ */ React.createElement("circle", { cx: "100", cy: "100", r: "42", fill: "#F7F5F0", stroke: "#B9975B", strokeWidth: "8" }), /* @__PURE__ */ React.createElement("path", { d: "M100 72 V100 L120 112", stroke: "#232325", strokeWidth: "4", fill: "none", strokeLinecap: "round" })),
+    umbrella: /* @__PURE__ */ React.createElement(React.Fragment, null, B("M20 100 Q28 30 100 28 Q172 30 180 100 Q160 82 140 100 Q120 82 100 100 Q80 82 60 100 Q40 82 20 100 Z"), /* @__PURE__ */ React.createElement("path", { d: "M100 28 V14 M100 98 V166 Q100 182 86 182 Q74 182 74 170", fill: "none", stroke: "#3a332d", strokeWidth: "6", strokeLinecap: "round" }), L("M100 30 Q60 50 60 98 M100 30 Q140 50 140 98")),
+    jewel: /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("g", { fill: "none", stroke: hex, strokeWidth: "9" }, /* @__PURE__ */ React.createElement("circle", { cx: "66", cy: "110", r: "34" }), /* @__PURE__ */ React.createElement("circle", { cx: "136", cy: "110", r: "34" })), /* @__PURE__ */ React.createElement("circle", { cx: "66", cy: "72", r: "7", fill: hex }), /* @__PURE__ */ React.createElement("circle", { cx: "136", cy: "72", r: "7", fill: hex }))
+  };
+  return /* @__PURE__ */ React.createElement("svg", { viewBox: "0 0 200 200", className: "w-full h-full", style: { filter: "drop-shadow(0 6px 6px rgba(50,40,30,.16))" }, "aria-hidden": "true" }, g[shape] || g.tshirt);
+}
+const Pic = ({ item }) => item.img ? /* @__PURE__ */ React.createElement("img", { src: item.img, alt: item.name, draggable: "false", className: "w-full h-full object-contain", style: { filter: "drop-shadow(0 6px 6px rgba(50,40,30,.16))" } }) : /* @__PURE__ */ React.createElement(Garment, { shape: item.shape, hex: item.hex });
+const Btn = ({ children, dark, small, className = "", ...p }) => /* @__PURE__ */ React.createElement("button", { ...p, className: `inline-flex items-center justify-center gap-2 rounded-full border transition active:scale-95 disabled:opacity-40 ${small ? "px-3 py-1.5 text-xs" : "px-5 py-2.5 text-sm"} ${dark ? "bg-ink text-paper border-ink hover:bg-black" : "bg-white border-line hover:border-ink"} ${className}` }, children);
+const Chip = ({ on, children, ...p }) => /* @__PURE__ */ React.createElement("button", { ...p, "aria-pressed": on, className: `shrink-0 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs transition ${on ? "bg-ink text-paper border-ink" : "border-line bg-white hover:border-ink"}` }, children);
+const H = ({ children, sub, right }) => /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap items-end justify-between gap-3 mb-5" }, /* @__PURE__ */ React.createElement("div", { className: "min-w-0" }, /* @__PURE__ */ React.createElement("h2", { className: "serif text-3xl md:text-4xl" }, children), sub && /* @__PURE__ */ React.createElement("p", { className: "text-sm text-mute mt-1" }, sub)), right);
+const inputCls = "w-full rounded-xl border border-line bg-white px-3 py-2.5 text-sm outline-none focus:border-ink";
+const Field = ({ label, children }) => /* @__PURE__ */ React.createElement("label", { className: "block min-w-0" }, /* @__PURE__ */ React.createElement("span", { className: "block text-[11px] uppercase tracking-widest text-mute mb-1" }, label), children);
+function Modal({ title, onClose, children }) {
+  useEffect(() => {
+    const f = (e) => e.key === "Escape" && onClose();
+    addEventListener("keydown", f);
+    return () => removeEventListener("keydown", f);
+  }, [onClose]);
+  return /* @__PURE__ */ React.createElement("div", { className: "fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center sm:p-4 fade", onMouseDown: (e) => e.target === e.currentTarget && onClose() }, /* @__PURE__ */ React.createElement("div", { role: "dialog", "aria-label": title, className: "rise w-full sm:max-w-2xl max-h-[92%] overflow-y-auto bg-paper rounded-t-3xl sm:rounded-3xl p-5 sm:p-7 shadow-2xl" }, /* @__PURE__ */ React.createElement("div", { className: "flex justify-between items-center gap-3 mb-4" }, /* @__PURE__ */ React.createElement("h3", { className: "serif text-2xl" }, title), /* @__PURE__ */ React.createElement("button", { onClick: onClose, "aria-label": "Chiudi", className: "p-2 rounded-full hover:bg-black/5" }, /* @__PURE__ */ React.createElement(Icon, { name: "X" }))), children));
+}
+function Stage({ ids, items, offsets = {}, setOffsets, selected, setSelected, mini }) {
+  const ref = useRef(null);
+  const drag = useRef(null);
+  const list = ids.map((id) => items.find((i) => i.id === id)).filter(Boolean);
+  const pos = layoutFor(list);
+  const down = (e, id) => {
+    if (!setOffsets) return;
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const o = offsets[id] || { dx: 0, dy: 0, s: 1 };
+    drag.current = { id, sx: e.clientX, sy: e.clientY, o };
+    setSelected(id);
+  };
+  const move = (e) => {
+    const d = drag.current;
+    if (!d) return;
+    const r = ref.current.getBoundingClientRect(), p = pos[d.id];
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const dx = clamp(d.o.dx + (e.clientX - d.sx) / r.width * 100, 4 - p.x, 96 - p.x);
+    const dy = clamp(d.o.dy + (e.clientY - d.sy) / r.height * 100, 4 - p.y, 96 - p.y);
+    setOffsets((prev) => ({ ...prev, [d.id]: { ...d.o, dx, dy } }));
+  };
+  return /* @__PURE__ */ React.createElement(
+    "div",
+    {
+      ref,
+      onPointerDown: () => setSelected && setSelected(null),
+      className: `relative w-full overflow-hidden bg-white ${mini ? "rounded-xl" : "rounded-2xl gridbg shadow-soft"}`,
+      style: { aspectRatio: "4 / 5" }
+    },
+    !list.length && !mini && /* @__PURE__ */ React.createElement("div", { className: "absolute inset-0 flex flex-col items-center justify-center text-center p-8 text-stone-500" }, /* @__PURE__ */ React.createElement(Icon, { name: "Shirt", size: 34 }), /* @__PURE__ */ React.createElement("p", { className: "serif text-xl mt-3 text-stone-800" }, "La lavagna è vuota"), /* @__PURE__ */ React.createElement("p", { className: "text-sm mt-1" }, "Tocca un capo dall'armadio o premi Sorprendimi.")),
+    list.map((i, k) => {
+      const p = pos[i.id], o = offsets[i.id] || { dx: 0, dy: 0, s: 1 };
+      return /* @__PURE__ */ React.createElement(
+        "div",
+        {
+          key: i.id,
+          onPointerDown: (e) => down(e, i.id),
+          onPointerMove: move,
+          onPointerUp: () => drag.current = null,
+          onPointerCancel: () => drag.current = null,
+          style: { left: p.x + o.dx + "%", top: p.y + o.dy + "%", width: p.w * o.s + "%", aspectRatio: "1", transform: "translate(-50%,-50%)", zIndex: selected === i.id ? 10 : p.z, touchAction: setOffsets ? "none" : "auto" },
+          className: `absolute select-none ${setOffsets ? "cursor-grab active:cursor-grabbing" : ""} ${selected === i.id ? "outline outline-1 outline-dashed outline-stone-500 rounded-lg" : ""}`
+        },
+        /* @__PURE__ */ React.createElement("div", { className: mini ? "w-full h-full" : "w-full h-full drop-in", style: { animationDelay: k * 60 + "ms" } }, /* @__PURE__ */ React.createElement(Pic, { item: i }))
+      );
+    })
+  );
+}
+const readFile = (f) => new Promise((ok, no) => {
+  const r = new FileReader();
+  r.onload = () => ok(r.result);
+  r.onerror = no;
+  r.readAsDataURL(f);
+});
+const loadImg = (src) => new Promise((ok, no) => {
+  const i = new Image();
+  i.onload = () => ok(i);
+  i.onerror = no;
+  i.src = src;
+});
+const rgb = (h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16));
+async function processPhoto(src, tol) {
+  const img = await loadImg(src);
+  const k = Math.min(1, 460 / Math.max(img.width, img.height));
+  const w = Math.max(1, Math.round(img.width * k)), h = Math.max(1, Math.round(img.height * k));
+  const cv = document.createElement("canvas");
+  cv.width = w;
+  cv.height = h;
+  const cx = cv.getContext("2d");
+  cx.drawImage(img, 0, 0, w, h);
+  const original = cv.toDataURL("image/webp", 0.85);
+  const data = cx.getImageData(0, 0, w, h), d = data.data;
+  const border = [];
+  for (let x = 0; x < w; x++) {
+    border.push(x, (h - 1) * w + x);
+  }
+  for (let y = 0; y < h; y++) {
+    border.push(y * w, y * w + w - 1);
+  }
+  const bg = [0, 1, 2].map((c) => {
+    const v = border.map((p) => d[p * 4 + c]).sort((a, b) => a - b);
+    return v[v.length >> 1];
+  });
+  const seen = new Uint8Array(w * h), stack = border.slice();
+  let removed = 0;
+  while (stack.length) {
+    const p = stack.pop();
+    if (seen[p]) continue;
+    seen[p] = 1;
+    if (Math.hypot(d[p * 4] - bg[0], d[p * 4 + 1] - bg[1], d[p * 4 + 2] - bg[2]) > tol && d[p * 4 + 3] > 20) continue;
+    d[p * 4 + 3] = 0;
+    removed++;
+    const x = p % w;
+    if (x > 0) stack.push(p - 1);
+    if (x < w - 1) stack.push(p + 1);
+    if (p >= w) stack.push(p - w);
+    if (p < w * (h - 1)) stack.push(p + w);
+  }
+  const frac = removed / (w * h), ok = frac > 0.04 && frac < 0.95;
+  const votes = {};
+  const names = Object.keys(COLORS), vals = names.map((n) => rgb(COLORS[n]));
+  for (let p = 0; p < w * h; p += 3) {
+    if (ok && d[p * 4 + 3] === 0) continue;
+    let b = 0, bd = 1e9;
+    vals.forEach((v, j) => {
+      const dd = 2 * (d[p * 4] - v[0]) ** 2 + 4 * (d[p * 4 + 1] - v[1]) ** 2 + 3 * (d[p * 4 + 2] - v[2]) ** 2;
+      if (dd < bd) {
+        bd = dd;
+        b = j;
+      }
+    });
+    votes[names[b]] = (votes[names[b]] || 0) + 1;
+  }
+  const color = Object.entries(votes).sort((a, b) => b[1] - a[1])[0]?.[0] || "Grigio";
+  let cut = original;
+  if (ok) {
+    cx.putImageData(data, 0, 0);
+    cut = cv.toDataURL("image/webp", 0.85);
+  }
+  return { original, cut, removed: ok, color, ratio: h / w };
+}
+const WORDS = [
+  ["outer", "trench", /trench|impermeabile/],
+  ["outer", "blazer", /blazer|giacca/],
+  ["outer", "puffer", /piumino|puffer|bomber/],
+  ["outer", "coat", /cappotto|coat|parka/],
+  ["top", "shirt", /camicia|shirt-dress|oxford|blusa/],
+  ["top", "tshirt", /t-?shirt|maglietta|\btee\b|polo/],
+  ["top", "sweater", /maglion|maglia|felpa|dolcevita|cardigan|pullover|sweater|hoodie/],
+  ["top", "tank", /canott|top\b|tank/],
+  ["bottom", "jeans", /jeans|denim/],
+  ["bottom", "skirt", /gonna|skirt/],
+  ["bottom", "shorts", /short|bermuda/],
+  ["bottom", "trousers", /pantalon|chino|trousers|pants/],
+  ["shoes", "sneaker", /sneaker|scarpe da ginnastica/],
+  ["shoes", "loafer", /mocassin|loafer|ballerin|sandal/],
+  ["shoes", "boot", /stival|boot|anfib/],
+  ["shoes", "heel", /tacco|decollete|heel|scarp/],
+  ["acc", "tote", /tote|shopper|zaino/],
+  ["acc", "bag", /borsa|bag|pochette/],
+  ["acc", "scarf", /sciarpa|foulard|scarf/],
+  ["acc", "glasses", /occhial|sunglass/],
+  ["acc", "belt", /cintura|belt/],
+  ["acc", "cap", /cappell|basco|\bcap\b|hat/],
+  ["acc", "watch", /orologio|watch/],
+  ["acc", "umbrella", /ombrello/],
+  ["acc", "jewel", /collana|orecchin|bracciale|anello|gioiell/]
+];
+const CWORDS = [["Nero", /ner[oaie]\b|black/], ["Bianco", /bianc|white/], ["Panna", /panna|ecru|crema|avorio/], ["Beige", /beige|sabbia/], ["Cammello", /cammello|camel|cuoio/], ["Marrone", /marron|testa di moro|brown|cioccolato/], ["Grigio", /grigi|grey|gray|antracite/], ["Denim", /celeste|azzurr|denim|jeans/], ["Blu", /\bblu\b|navy|blue/], ["Verde", /verde|oliva|salvia|green/], ["Rosso", /ross[oaie]\b|bordeaux|\bred\b/], ["Rosa", /\brosa\b|pink|cipria/], ["Giallo", /giall|senape|dorat|\boro\b/], ["Viola", /viola|lilla|purple/]];
+function analyse(text, photo) {
+  const t = norm(decodeURIComponentSafe(text)).replace(/[_+\/]/g, " ");
+  const hit = WORDS.find((w) => w[2].test(t));
+  let cat = hit?.[0], shape = hit?.[1];
+  if (!hit) {
+    const r = photo?.ratio || 1;
+    [cat, shape] = r > 1.45 ? ["bottom", "trousers"] : r < 0.75 ? ["shoes", "sneaker"] : ["top", "tshirt"];
+  }
+  const color = CWORDS.find((c) => c[1].test(t))?.[0] || photo?.color || "Beige";
+  const heavy = ["coat", "puffer", "sweater", "boot", "scarf"].includes(shape), summer = ["tank", "shorts"].includes(shape);
+  const seasons = heavy ? [A, I] : summer ? [P, E] : [P, A];
+  let styles = [];
+  if (/elegant|sera|seta|raso|tacco|party/.test(t)) styles.push("Serale");
+  if (/ufficio|formal|sartorial|office/.test(t) || ["blazer", "shirt"].includes(shape)) styles.push("Ufficio");
+  if (/old money|lino|cashmere|lana|oxford/.test(t) || ["loafer", "trench", "coat"].includes(shape)) styles.push("Old Money");
+  if (/street|oversize|cargo|felpa|hoodie/.test(t) || ["puffer", "cap", "sneaker"].includes(shape)) styles.push("Streetwear");
+  if (/parig|righe|basco/.test(t)) styles.push("Parigino");
+  if (!styles.length) styles = ["Casual"];
+  const label = SHAPES[cat].find((s) => s[0] === shape)[1];
+  const typed = /^https?:/i.test(text.trim()) ? "" : text.trim();
+  return { name: typed ? typed[0].toUpperCase() + typed.slice(1, 48) : `${label} ${color.toLowerCase()}`, cat, shape, color, hex: COLORS[color], seasons, styles: styles.slice(0, 3), guessed: !hit };
+}
+function decodeURIComponentSafe(s) {
+  try {
+    return decodeURIComponent(s);
+  } catch (e) {
+    return s;
+  }
+}
+function AddModal({ onClose, onSave }) {
+  const [mode, setMode] = useState("scan");
+  const [src, setSrc] = useState(null), [photo, setPhoto] = useState(null), [text, setText] = useState("");
+  const [state, setState] = useState("idle"), [step, setStep] = useState(0);
+  const [f, setF] = useState(null), [useCut, setUseCut] = useState(true), [tol, setTol] = useState(42), [price, setPrice] = useState(""), [err, setErr] = useState("");
+  const timers = useRef([]);
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  const blank = () => ({ name: "", cat: "top", shape: "tshirt", color: "Bianco", hex: COLORS.Bianco, seasons: [P, A], styles: ["Casual"] });
+  const pick = async (file) => {
+    if (!file) return;
+    setErr("");
+    try {
+      const url = await readFile(file);
+      const ph = await processPhoto(url, tol);
+      setSrc(url);
+      setPhoto(ph);
+      setState("idle");
+      if (mode === "manual") setF((v) => ({ ...v || blank(), color: ph.color, hex: COLORS[ph.color] }));
+      else setF(null);
+    } catch (e) {
+      setErr("Non riesco a leggere questa immagine. Prova con un file JPG o PNG.");
+    }
+  };
+  const scan = () => {
+    timers.current.forEach(clearTimeout);
+    setState("scan");
+    setStep(0);
+    setF(null);
+    timers.current = [1, 2, 3].map((n) => setTimeout(() => setStep(n), n * 550));
+    timers.current.push(setTimeout(() => {
+      setF(analyse(text, photo));
+      setState("done");
+    }, 2200));
+  };
+  const retol = async (v) => {
+    setTol(v);
+    if (src) setPhoto(await processPhoto(src, v));
+  };
+  const set = (k, v) => setF((p) => ({ ...p, [k]: v }));
+  const toggle = (k, v) => set(k, f[k].includes(v) ? f[k].filter((x) => x !== v) : [...f[k], v]);
+  const form = mode === "manual" ? f || blank() : f;
+  useEffect(() => {
+    if (mode === "manual" && !f) setF(blank());
+  }, [mode]);
+  const img = photo ? useCut ? photo.cut : photo.original : null;
+  const STEPS = ["Lettura dell'immagine", "Rimozione dello sfondo", "Colore e categoria", "Stagione e stile"];
+  return /* @__PURE__ */ React.createElement(Modal, { title: "Aggiungi un capo", onClose }, /* @__PURE__ */ React.createElement("div", { className: "flex gap-2 mb-4" }, /* @__PURE__ */ React.createElement(Chip, { on: mode === "scan", onClick: () => {
+    setMode("scan");
+    setF(null);
+    setState("idle");
+  } }, "Scansione AI"), /* @__PURE__ */ React.createElement(Chip, { on: mode === "manual", onClick: () => {
+    setMode("manual");
+    setState("idle");
+  } }, "Inserimento manuale")), /* @__PURE__ */ React.createElement("div", { className: "grid sm:grid-cols-2 gap-5" }, /* @__PURE__ */ React.createElement("div", { className: "min-w-0 space-y-3" }, /* @__PURE__ */ React.createElement("div", { className: "relative rounded-2xl bg-white shadow-soft overflow-hidden aspect-square" }, img ? /* @__PURE__ */ React.createElement("img", { src: img, alt: "Anteprima", className: "w-full h-full object-contain p-4" }) : form ? /* @__PURE__ */ React.createElement("div", { className: "p-6 w-full h-full" }, /* @__PURE__ */ React.createElement(Garment, { shape: form.shape, hex: form.hex })) : /* @__PURE__ */ React.createElement("div", { className: "absolute inset-0 flex flex-col items-center justify-center text-stone-500 text-sm gap-2 p-4 text-center" }, /* @__PURE__ */ React.createElement(Icon, { name: "ImagePlus", size: 32 }), "Carica una foto oppure descrivi il capo"), state === "scan" && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("div", { className: "scanline" }), /* @__PURE__ */ React.createElement("div", { className: "absolute inset-0 scanveil" }))), /* @__PURE__ */ React.createElement("label", { className: "block" }, /* @__PURE__ */ React.createElement("span", { className: "flex items-center justify-center gap-2 rounded-full border border-dashed border-ink/40 py-2.5 text-sm cursor-pointer hover:bg-white" }, /* @__PURE__ */ React.createElement(Icon, { name: "Camera", size: 16 }), photo ? "Cambia foto" : "Carica foto"), /* @__PURE__ */ React.createElement("input", { type: "file", accept: "image/*", className: "sr-only", onChange: (e) => pick(e.target.files[0]) })), err && /* @__PURE__ */ React.createElement("p", { role: "alert", className: "text-xs text-red-800" }, err), photo && /* @__PURE__ */ React.createElement("div", { className: "text-xs space-y-2" }, /* @__PURE__ */ React.createElement("label", { className: "flex items-center gap-2" }, /* @__PURE__ */ React.createElement("input", { type: "checkbox", checked: useCut && photo.removed, disabled: !photo.removed, onChange: (e) => setUseCut(e.target.checked) }), photo.removed ? "Sfondo rimosso" : "Sfondo non separabile: foto originale"), /* @__PURE__ */ React.createElement("label", { className: "flex items-center gap-2" }, "Intensità", /* @__PURE__ */ React.createElement("input", { type: "range", min: "10", max: "110", value: tol, onChange: (e) => retol(+e.target.value), className: "flex-1" })))), /* @__PURE__ */ React.createElement("div", { className: "min-w-0 space-y-3" }, mode === "scan" && /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(Field, { label: "Descrizione o link del prodotto" }, /* @__PURE__ */ React.createElement("input", { id: "desc", className: inputCls, value: text, onChange: (e) => setText(e.target.value), placeholder: "es. trench beige in cotone" })), /* @__PURE__ */ React.createElement(Btn, { dark: true, className: "w-full", disabled: !photo && !text.trim() || state === "scan", onClick: scan }, /* @__PURE__ */ React.createElement(Icon, { name: "Sparkles", size: 16 }), state === "scan" ? "Analisi in corso…" : "Analizza capo"), /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-mute" }, "Analisi simulata nel tuo browser: il colore viene dai pixel della foto, categoria e stile dalle parole che scrivi o dal link (la pagina non viene aperta). Controlla i suggerimenti."), state === "scan" && /* @__PURE__ */ React.createElement("ul", { className: "space-y-2 text-sm" }, STEPS.map((s, n) => /* @__PURE__ */ React.createElement("li", { key: s, className: `flex items-center gap-2 transition ${n <= step ? "" : "opacity-30"}` }, /* @__PURE__ */ React.createElement(Icon, { name: n < step ? "CircleCheck" : "LoaderCircle", size: 15, className: n === step ? "animate-spin" : "" }), s)))), form && /* @__PURE__ */ React.createElement("div", { className: "space-y-3 rise" }, form.guessed && /* @__PURE__ */ React.createElement("p", { className: "text-xs rounded-lg bg-amber-100 text-amber-900 p-2" }, "Non ho riconosciuto il tipo di capo. Scegli la categoria giusta."), /* @__PURE__ */ React.createElement(Field, { label: "Nome" }, /* @__PURE__ */ React.createElement("input", { id: "nome", className: inputCls, value: form.name, onChange: (e) => set("name", e.target.value), placeholder: "Nome del capo" })), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 gap-2" }, /* @__PURE__ */ React.createElement(Field, { label: "Categoria" }, /* @__PURE__ */ React.createElement("select", { id: "cat", className: inputCls, value: form.cat, onChange: (e) => setF({ ...form, cat: e.target.value, shape: SHAPES[e.target.value][0][0] }) }, CATS.map((c) => /* @__PURE__ */ React.createElement("option", { key: c.id, value: c.id }, c.one)))), /* @__PURE__ */ React.createElement(Field, { label: "Tipo" }, /* @__PURE__ */ React.createElement("select", { id: "shape", className: inputCls, value: form.shape, onChange: (e) => set("shape", e.target.value) }, SHAPES[form.cat].map((s) => /* @__PURE__ */ React.createElement("option", { key: s[0], value: s[0] }, s[1]))))), /* @__PURE__ */ React.createElement(Field, { label: "Colore dominante: " + form.color }, /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap gap-1.5" }, Object.entries(COLORS).map(([n, h]) => /* @__PURE__ */ React.createElement("button", { type: "button", key: n, title: n, "aria-label": n, onClick: () => setF({ ...form, color: n, hex: h }), className: `w-6 h-6 rounded-full border border-black/15 ${form.color === n ? "ring-2 ring-offset-2 ring-ink" : ""}`, style: { background: h } })))), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("span", { className: "block text-[11px] uppercase tracking-widest text-mute mb-1" }, "Stagioni"), /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap gap-1.5" }, SEASONS.map((s) => /* @__PURE__ */ React.createElement(Chip, { key: s, on: form.seasons.includes(s), onClick: () => toggle("seasons", s) }, s)))), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("span", { className: "block text-[11px] uppercase tracking-widest text-mute mb-1" }, "Stile"), /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap gap-1.5" }, STYLES.map((s) => /* @__PURE__ */ React.createElement(Chip, { key: s, on: form.styles.includes(s), onClick: () => toggle("styles", s) }, s)))), /* @__PURE__ */ React.createElement(Field, { label: "Prezzo pagato (€, facoltativo)" }, /* @__PURE__ */ React.createElement("input", { id: "prezzo", type: "number", min: "0", className: inputCls, value: price, onChange: (e) => setPrice(e.target.value) })), /* @__PURE__ */ React.createElement(Btn, { dark: true, className: "w-full", disabled: !form.name.trim(), onClick: () => {
+    const { guessed, ...x } = form;
+    onSave({ ...x, id: uid(), img, price: Math.max(0, +price || 0), wears: 0 });
+  } }, /* @__PURE__ */ React.createElement(Icon, { name: "Check", size: 16 }), "Salva nell'armadio")))));
+}
+function Card({ item, onClick, active, compact }) {
+  return /* @__PURE__ */ React.createElement("button", { onClick, className: `group text-left min-w-0 rounded-2xl bg-white shadow-soft transition hover:-translate-y-1 hover:shadow-lift ${active ? "ring-2 ring-ink" : ""}` }, /* @__PURE__ */ React.createElement("div", { className: `relative aspect-square ${compact ? "p-2" : "p-4"}` }, /* @__PURE__ */ React.createElement(Pic, { item }), active && /* @__PURE__ */ React.createElement("span", { className: "absolute top-1.5 right-1.5 bg-ink text-paper rounded-full p-1 pop" }, /* @__PURE__ */ React.createElement(Icon, { name: "Check", size: 11 }))), !compact && /* @__PURE__ */ React.createElement("div", { className: "px-3 pb-3" }, /* @__PURE__ */ React.createElement("p", { className: "text-sm truncate" }, item.name), /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-mute flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("i", { className: "w-2.5 h-2.5 rounded-full border border-black/15", style: { background: item.hex } }), item.color, " · ", item.wears, " utilizzi")));
+}
+function Wardrobe({ items, openAdd, openItem }) {
+  const [cat, setCat] = useState(""), [color, setColor] = useState(""), [season, setSeason] = useState(""), [q, setQ] = useState("");
+  const list = items.filter((i) => (!cat || i.cat === cat) && (!color || i.color === color) && (!season || i.seasons.includes(season)) && (!q || norm(i.name + " " + i.styles.join(" ")).includes(norm(q))));
+  const used = [...new Set(items.map((i) => i.color))];
+  return /* @__PURE__ */ React.createElement("section", null, /* @__PURE__ */ React.createElement(H, { sub: `${items.length} capi nel guardaroba`, right: /* @__PURE__ */ React.createElement(Btn, { dark: true, onClick: openAdd }, /* @__PURE__ */ React.createElement(Icon, { name: "Plus", size: 16 }), "Aggiungi Capo") }, "Il mio armadio"), /* @__PURE__ */ React.createElement("div", { className: "flex gap-2 overflow-x-auto pb-2 noscroll" }, /* @__PURE__ */ React.createElement(Chip, { on: !cat, onClick: () => setCat("") }, "Tutto"), CATS.map((c) => /* @__PURE__ */ React.createElement(Chip, { key: c.id, on: cat === c.id, onClick: () => setCat(c.id) }, c.label))), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 sm:grid-cols-3 gap-2 my-3" }, /* @__PURE__ */ React.createElement("input", { id: "cerca", "aria-label": "Cerca nell'armadio", className: inputCls + " col-span-2 sm:col-span-1", placeholder: "Cerca nome o stile", value: q, onChange: (e) => setQ(e.target.value) }), /* @__PURE__ */ React.createElement("select", { "aria-label": "Colore", className: inputCls, value: color, onChange: (e) => setColor(e.target.value) }, /* @__PURE__ */ React.createElement("option", { value: "" }, "Tutti i colori"), used.map((c) => /* @__PURE__ */ React.createElement("option", { key: c }, c))), /* @__PURE__ */ React.createElement("select", { "aria-label": "Stagione", className: inputCls, value: season, onChange: (e) => setSeason(e.target.value) }, /* @__PURE__ */ React.createElement("option", { value: "" }, "Tutte le stagioni"), SEASONS.map((s) => /* @__PURE__ */ React.createElement("option", { key: s }, s)))), !list.length && /* @__PURE__ */ React.createElement("div", { className: "rounded-2xl border border-dashed border-line p-10 text-center text-sm text-mute" }, "Nessun capo con questi filtri.", /* @__PURE__ */ React.createElement("div", { className: "mt-3" }, /* @__PURE__ */ React.createElement(Btn, { small: true, onClick: () => {
+    setCat("");
+    setColor("");
+    setSeason("");
+    setQ("");
+  } }, "Azzera filtri"))), CATS.map((c) => {
+    const g = list.filter((i) => i.cat === c.id);
+    return g.length ? /* @__PURE__ */ React.createElement("div", { key: c.id, className: "mt-7" }, /* @__PURE__ */ React.createElement("h3", { className: "serif text-xl mb-3 flex items-baseline gap-2" }, c.label, /* @__PURE__ */ React.createElement("span", { className: "text-xs text-mute font-sans" }, g.length)), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3" }, g.map((i) => /* @__PURE__ */ React.createElement(Card, { key: i.id, item: i, onClick: () => openItem(i) })))) : null;
+  }));
+}
+function Stars({ value, onChange }) {
+  return /* @__PURE__ */ React.createElement("div", { className: "flex gap-0.5" }, [1, 2, 3, 4, 5].map((n) => /* @__PURE__ */ React.createElement("button", { key: n, type: "button", disabled: !onChange, onClick: () => onChange(n), "aria-label": n + " stelle", className: "p-0.5" }, /* @__PURE__ */ React.createElement(Icon, { name: "Star", size: onChange ? 20 : 13, fill: n <= value ? "currentColor" : "none" }))));
+}
+function Creator({ data, board, setBoard, weather, onSaveLook, onDeleteLook, say }) {
+  const { items, looks } = data;
+  const [cat, setCat] = useState("top"), [sel, setSel] = useState(null), [open, setOpen] = useState(false), [del, setDel] = useState(null);
+  const [name, setName] = useState(""), [rating, setRating] = useState(4), [occ, setOcc] = useState("Tempo libero");
+  const { ids, offsets } = board;
+  const setOffsets = (fn) => setBoard((b) => ({ ...b, offsets: fn(b.offsets) }));
+  const toggle = (item) => setBoard((b) => {
+    if (b.ids.includes(item.id)) {
+      const o = { ...b.offsets };
+      delete o[item.id];
+      return { ids: b.ids.filter((x) => x !== item.id), offsets: o };
+    }
+    const same = b.ids.filter((x) => items.find((i) => i.id === x)?.cat === item.cat);
+    const drop = item.cat === "acc" ? same.length >= 3 ? [same[0]] : [] : same;
+    return { ...b, ids: [...b.ids.filter((x) => !drop.includes(x)), item.id] };
+  });
+  const shuffle = () => {
+    setSel(null);
+    setBoard({ ids: buildOutfit(items, { season: weather.season }), offsets: {} });
+  };
+  const resize = (f) => setOffsets((o) => {
+    const c = o[sel] || { dx: 0, dy: 0, s: 1 };
+    return { ...o, [sel]: { ...c, s: Math.min(1.5, Math.max(0.6, c.s * f)) } };
+  });
+  const selItem = ids.includes(sel) && items.find((i) => i.id === sel);
+  return /* @__PURE__ */ React.createElement("section", null, /* @__PURE__ */ React.createElement(H, { sub: "Trascina i capi sulla lavagna. Tocca un capo per ridimensionarlo.", right: /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap gap-2" }, /* @__PURE__ */ React.createElement(Btn, { onClick: shuffle }, /* @__PURE__ */ React.createElement(Icon, { name: "Shuffle", size: 16 }), "Sorprendimi"), /* @__PURE__ */ React.createElement(Btn, { dark: true, disabled: !ids.length, onClick: () => {
+    setName("");
+    setOpen(true);
+  } }, /* @__PURE__ */ React.createElement(Icon, { name: "Bookmark", size: 16 }), "Salva look")) }, "Crea outfit"), /* @__PURE__ */ React.createElement("div", { className: "grid lg:grid-cols-[minmax(0,480px)_minmax(0,1fr)] gap-6 items-start" }, /* @__PURE__ */ React.createElement("div", { className: "min-w-0" }, /* @__PURE__ */ React.createElement(Stage, { ids, items, offsets, setOffsets, selected: sel, setSelected: setSel }), /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap items-center gap-2 mt-3 min-h-[34px]" }, selItem ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("span", { className: "text-xs truncate max-w-[45%]" }, selItem.name), /* @__PURE__ */ React.createElement(Btn, { small: true, "aria-label": "Rimpicciolisci", onClick: () => resize(0.9) }, /* @__PURE__ */ React.createElement(Icon, { name: "Minus", size: 14 })), /* @__PURE__ */ React.createElement(Btn, { small: true, "aria-label": "Ingrandisci", onClick: () => resize(1.1) }, /* @__PURE__ */ React.createElement(Icon, { name: "Plus", size: 14 })), /* @__PURE__ */ React.createElement(Btn, { small: true, onClick: () => {
+    toggle(selItem);
+    setSel(null);
+  } }, /* @__PURE__ */ React.createElement(Icon, { name: "Trash2", size: 14 }), "Togli")) : /* @__PURE__ */ React.createElement("span", { className: "text-xs text-mute" }, ids.length, " capi sulla lavagna"), /* @__PURE__ */ React.createElement("span", { className: "flex-1" }), /* @__PURE__ */ React.createElement(Btn, { small: true, onClick: () => setBoard((b) => ({ ...b, offsets: {} })) }, /* @__PURE__ */ React.createElement(Icon, { name: "AlignCenter", size: 14 }), "Riordina"), /* @__PURE__ */ React.createElement(Btn, { small: true, onClick: () => setBoard({ ids: [], offsets: {} }) }, "Svuota"))), /* @__PURE__ */ React.createElement("div", { className: "min-w-0" }, /* @__PURE__ */ React.createElement("div", { className: "flex gap-2 overflow-x-auto pb-2 noscroll" }, CATS.map((c) => /* @__PURE__ */ React.createElement(Chip, { key: c.id, on: cat === c.id, onClick: () => setCat(c.id) }, c.one))), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-3 xl:grid-cols-4 gap-2 mt-2" }, items.filter((i) => i.cat === cat).map((i) => /* @__PURE__ */ React.createElement(Card, { compact: true, key: i.id, item: i, active: ids.includes(i.id), onClick: () => toggle(i) }))))), /* @__PURE__ */ React.createElement("h3", { className: "serif text-2xl mt-10 mb-3" }, "Lookbook"), !looks.length && /* @__PURE__ */ React.createElement("p", { className: "text-sm text-mute" }, "Non hai ancora look salvati. Componi un outfit e premi Salva look."), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4" }, looks.map((l) => /* @__PURE__ */ React.createElement("article", { key: l.id, className: "min-w-0 bg-white rounded-2xl shadow-soft p-3" }, /* @__PURE__ */ React.createElement(Stage, { mini: true, ids: l.items, items, offsets: l.offsets }), /* @__PURE__ */ React.createElement("p", { className: "serif text-lg mt-2 truncate" }, l.name), /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap items-center justify-between gap-1 text-[11px] text-mute" }, /* @__PURE__ */ React.createElement("span", null, l.occasion), /* @__PURE__ */ React.createElement(Stars, { value: l.rating })), /* @__PURE__ */ React.createElement("div", { className: "flex gap-2 mt-2" }, /* @__PURE__ */ React.createElement(Btn, { small: true, className: "flex-1", onClick: () => {
+    setBoard({ ids: l.items.filter((x) => items.some((i) => i.id === x)), offsets: l.offsets || {} });
+    scrollTo({ top: 0, behavior: "smooth" });
+    say("Look caricato sulla lavagna");
+  } }, "Apri"), del === l.id ? /* @__PURE__ */ React.createElement(Btn, { small: true, dark: true, onClick: () => {
+    onDeleteLook(l.id);
+    setDel(null);
+  } }, "Elimina?") : /* @__PURE__ */ React.createElement(Btn, { small: true, "aria-label": "Elimina look", onClick: () => setDel(l.id) }, /* @__PURE__ */ React.createElement(Icon, { name: "Trash2", size: 14 })))))), open && /* @__PURE__ */ React.createElement(Modal, { title: "Salva il look", onClose: () => setOpen(false) }, /* @__PURE__ */ React.createElement("form", { className: "space-y-4", onSubmit: (e) => {
+    e.preventDefault();
+    onSaveLook({ id: uid(), name: name.trim() || "Look " + (looks.length + 1), rating, occasion: occ, items: ids, offsets });
+    setOpen(false);
+  } }, /* @__PURE__ */ React.createElement(Field, { label: "Nome" }, /* @__PURE__ */ React.createElement("input", { autoFocus: true, id: "lookname", className: inputCls, value: name, onChange: (e) => setName(e.target.value), placeholder: "Look " + (looks.length + 1) })), /* @__PURE__ */ React.createElement(Field, { label: "Occasione d'uso" }, /* @__PURE__ */ React.createElement("select", { id: "occ", className: inputCls, value: occ, onChange: (e) => setOcc(e.target.value) }, ["Tempo libero", "Ufficio", "Weekend", "Serata", "Cerimonia", "Viaggio"].map((o) => /* @__PURE__ */ React.createElement("option", { key: o }, o)))), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("span", { className: "block text-[11px] uppercase tracking-widest text-mute mb-1" }, "Voto"), /* @__PURE__ */ React.createElement(Stars, { value: rating, onChange: setRating })), /* @__PURE__ */ React.createElement(Btn, { dark: true, type: "submit", className: "w-full" }, "Salva nel Lookbook"))));
+}
+function findVibe(q) {
+  const t = norm(q).trim();
+  if (!t) return null;
+  const hit = VIBES.find((v) => norm(v.label) === t) || VIBES.map((v) => [v, v.keys.filter((k) => t.includes(k)).length]).sort((a, b) => b[1] - a[1]).find((x) => x[1] > 0)?.[0];
+  if (hit) return hit;
+  const st = STYLES.filter((s) => t.includes(norm(s)));
+  const col = CWORDS.filter((c) => c[1].test(t)).map((c) => c[0]);
+  return {
+    id: "libero",
+    label: q,
+    keys: [],
+    styles: st.length ? st : ["Casual"],
+    colors: col,
+    season: SEASONS.find((s) => t.includes(norm(s))) || null,
+    text: st.length || col.length ? "Ho composto il look seguendo stile e colori della tua ricerca." : "Non conosco ancora questo mood, quindi ti propongo una base casual. Prova uno dei tag.",
+    missing: VIBES[0].missing.slice(0, 2)
+  };
+}
+function Inspire({ data, weather, onWear, onBought }) {
+  const { items } = data;
+  const [q, setQ] = useState(""), [vibe, setVibe] = useState(VIBES[0]), [ids, setIds] = useState(() => mk(VIBES[0])), [n, setN] = useState(0), [busy, setBusy] = useState(false);
+  const t = useRef();
+  useEffect(() => () => clearTimeout(t.current), []);
+  function mk(v) {
+    return buildOutfit(items, { styles: v.styles, colors: v.colors, season: v.season || weather.season, outer: v.needOuter ? true : void 0 });
+  }
+  const run = (v) => {
+    if (!v) return;
+    setVibe(v);
+    setBusy(true);
+    clearTimeout(t.current);
+    t.current = setTimeout(() => {
+      setIds(mk(v));
+      setN((x) => x + 1);
+      setBusy(false);
+    }, 600);
+  };
+  const chosen = ids.map((id) => items.find((i) => i.id === id)).filter(Boolean);
+  const pairs = (m) => {
+    const cat = Object.keys(SHAPES).find((c) => SHAPES[c].some((s) => s[0] === m.shape));
+    return chosen.filter((i) => i.cat !== cat).slice(0, 2).map((i) => i.name.toLowerCase()).join(" e ");
+  };
+  const missing = vibe.missing.filter((m) => !items.some((i) => i.shape === m.shape && i.color === m.color));
+  return /* @__PURE__ */ React.createElement("section", null, /* @__PURE__ */ React.createElement(H, { sub: "Scrivi un'occasione, un oggetto o un'atmosfera." }, "Ispirazione"), /* @__PURE__ */ React.createElement("form", { onSubmit: (e) => {
+    e.preventDefault();
+    run(findVibe(q));
+  }, className: "flex gap-2 mb-3" }, /* @__PURE__ */ React.createElement("input", { id: "vibe", "aria-label": "Cerca un mood", className: inputCls, placeholder: "es. caffè, pioggia, cena elegante", value: q, onChange: (e) => setQ(e.target.value) }), /* @__PURE__ */ React.createElement(Btn, { dark: true, type: "submit", "aria-label": "Cerca" }, /* @__PURE__ */ React.createElement(Icon, { name: "Search", size: 16 }))), /* @__PURE__ */ React.createElement("div", { className: "flex gap-2 overflow-x-auto pb-2 noscroll" }, VIBES.map((v) => /* @__PURE__ */ React.createElement(Chip, { key: v.id, on: vibe.id === v.id, onClick: () => {
+    setQ("");
+    run(v);
+  } }, /* @__PURE__ */ React.createElement("span", { className: "inline-flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement(Icon, { name: v.icon, size: 13 }), v.label)))), /* @__PURE__ */ React.createElement("div", { className: "grid md:grid-cols-[minmax(0,400px)_minmax(0,1fr)] gap-7 mt-5 items-start" }, /* @__PURE__ */ React.createElement("div", { className: `min-w-0 transition duration-300 ${busy ? "opacity-30 blur-sm" : ""}` }, /* @__PURE__ */ React.createElement(Stage, { key: n, ids, items })), /* @__PURE__ */ React.createElement("div", { className: "min-w-0" }, /* @__PURE__ */ React.createElement("p", { className: "serif text-3xl italic" }, vibe.label), /* @__PURE__ */ React.createElement("p", { className: "text-sm text-mute mt-1" }, vibe.text), /* @__PURE__ */ React.createElement("ul", { className: "my-4 text-sm divide-y divide-line" }, chosen.map((i) => /* @__PURE__ */ React.createElement("li", { key: i.id, className: "py-1.5 flex items-center gap-2" }, /* @__PURE__ */ React.createElement("i", { className: "w-3 h-3 shrink-0 rounded-full border border-black/15", style: { background: i.hex } }), i.name))), /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap gap-2" }, /* @__PURE__ */ React.createElement(Btn, { dark: true, onClick: () => onWear(ids) }, /* @__PURE__ */ React.createElement(Icon, { name: "PenLine", size: 16 }), "Modifica sulla lavagna"), /* @__PURE__ */ React.createElement(Btn, { onClick: () => run(vibe) }, /* @__PURE__ */ React.createElement(Icon, { name: "RefreshCw", size: 16 }), "Altra proposta")), /* @__PURE__ */ React.createElement("h3", { className: "serif text-2xl mt-8" }, "Cosa manca per completare il vibe"), /* @__PURE__ */ React.createElement("p", { className: "text-xs text-mute mb-3" }, "Idee di acquisto con prezzi indicativi inventati per la demo."), /* @__PURE__ */ React.createElement("div", { className: "space-y-3" }, missing.map((m) => /* @__PURE__ */ React.createElement("div", { key: m.name, className: "flex gap-3 items-center rounded-2xl border border-dashed border-ink/25 bg-white p-3" }, /* @__PURE__ */ React.createElement("div", { className: "w-16 h-16 shrink-0" }, /* @__PURE__ */ React.createElement(Garment, { shape: m.shape, hex: COLORS[m.color] })), /* @__PURE__ */ React.createElement("div", { className: "min-w-0 flex-1" }, /* @__PURE__ */ React.createElement("p", { className: "text-sm font-medium" }, m.name, " ", /* @__PURE__ */ React.createElement("span", { className: "text-mute font-normal" }, "circa € ", m.price)), /* @__PURE__ */ React.createElement("p", { className: "text-xs text-mute" }, m.why, pairs(m) && ` Con ${pairs(m)}.`)), /* @__PURE__ */ React.createElement(Btn, { small: true, onClick: () => onBought(m, vibe), title: "Aggiungi all'armadio" }, "Ce l'ho"))), !missing.length && /* @__PURE__ */ React.createElement("p", { className: "text-sm" }, "Hai già tutti i pezzi suggeriti per questo mood.")))));
+}
+function Planner({ data, setData, weather, say, onUse }) {
+  const { items, looks, plan } = data;
+  const day = (i) => plan[i] && looks.find((l) => l.id === plan[i]);
+  const core = (l) => l.items.filter((id) => ["top", "bottom"].includes(items.find((i) => i.id === id)?.cat)).sort().join();
+  const clash = (i) => {
+    const l = day(i);
+    if (!l) return null;
+    for (let j = 0; j < 7; j++) {
+      const m = j !== i && day(j);
+      if (m && (m.id === l.id || core(l) && core(m) === core(l))) return DAYS[j];
+    }
+    return null;
+  };
+  const set = (i, v) => setData((d) => {
+    const p = { ...d.plan };
+    v ? p[i] = v : delete p[i];
+    return { ...d, plan: p };
+  });
+  const autofill = () => setData((d) => {
+    const p = { ...d.plan }, extra = [];
+    let free = d.looks.filter((l) => !Object.values(p).includes(l.id));
+    const used = new Set(Object.values(p).map((id) => {
+      const l = d.looks.find((x) => x.id === id);
+      return l ? core(l) : "";
+    }));
+    for (let i = 0; i < 7; i++) {
+      if (p[i] && d.looks.some((l2) => l2.id === p[i])) continue;
+      let l = free.find((x) => !used.has(core(x)));
+      free = free.filter((x) => x !== l);
+      if (!l) {
+        let ids;
+        for (let k = 0; k < 12; k++) {
+          ids = buildOutfit(d.items, { season: weather.season, boostUnused: true });
+          if (!used.has(core({ items: ids }))) break;
+        }
+        l = { id: uid(), name: "Idea per " + DAYS[i].toLowerCase(), rating: 3, occasion: "Tempo libero", items: ids, offsets: {} };
+        extra.push(l);
+      }
+      used.add(core(l));
+      p[i] = l.id;
+    }
+    return { ...d, plan: p, looks: [...d.looks, ...extra] };
+  });
+  const wear = (l) => {
+    setData((d) => ({ ...d, items: d.items.map((i) => l.items.includes(i.id) ? { ...i, wears: i.wears + 1 } : i) }));
+    say("Utilizzo registrato per " + l.items.length + " capi");
+  };
+  const top = [...items].filter((i) => i.wears > 0).sort((a, b) => b.wears - a.wears).slice(0, 5);
+  const never = items.filter((i) => !i.wears);
+  const pal = Object.entries(items.reduce((a, i) => (a[i.color] = (a[i.color] || 0) + 1, a), {})).sort((a, b) => b[1] - a[1]);
+  const value = items.reduce((a, i) => a + i.price, 0), uses = items.reduce((a, i) => a + i.wears, 0);
+  const pct = items.length ? Math.round((items.length - never.length) / items.length * 100) : 0;
+  return /* @__PURE__ */ React.createElement("section", null, /* @__PURE__ */ React.createElement(H, { sub: "Assegna i look ai giorni. Ti avviso se ripeti lo stesso abbinamento.", right: /* @__PURE__ */ React.createElement("div", { className: "flex gap-2" }, /* @__PURE__ */ React.createElement(Btn, { onClick: autofill }, /* @__PURE__ */ React.createElement(Icon, { name: "Wand", size: 16 }), "Completa la settimana"), /* @__PURE__ */ React.createElement(Btn, { onClick: () => setData((d) => ({ ...d, plan: {} })) }, "Svuota")) }, "Planner settimanale"), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-3" }, DAYS.map((d, i) => {
+    const l = day(i), c = clash(i);
+    return /* @__PURE__ */ React.createElement("div", { key: d, className: "min-w-0 bg-white rounded-2xl shadow-soft p-2.5 flex flex-col gap-2" }, /* @__PURE__ */ React.createElement("p", { className: "serif text-lg" }, d), l ? /* @__PURE__ */ React.createElement(Stage, { mini: true, ids: l.items, items, offsets: l.offsets }) : /* @__PURE__ */ React.createElement("div", { className: "rounded-xl border border-dashed border-line text-xs text-stone-500 flex items-center justify-center", style: { aspectRatio: "4 / 5" } }, "Libero"), /* @__PURE__ */ React.createElement("select", { "aria-label": "Look di " + d, className: inputCls + " !text-xs !px-2 !py-1.5", value: l ? l.id : "", onChange: (e) => set(i, e.target.value) }, /* @__PURE__ */ React.createElement("option", { value: "" }, "Nessun look"), looks.map((x) => /* @__PURE__ */ React.createElement("option", { key: x.id, value: x.id }, x.name))), c && /* @__PURE__ */ React.createElement("p", { className: "text-[11px] text-red-800" }, "Stesso abbinamento di ", c.toLowerCase()), l && /* @__PURE__ */ React.createElement(Btn, { small: true, onClick: () => wear(l) }, "Indossato"));
+  })), /* @__PURE__ */ React.createElement("h2", { className: "serif text-3xl mt-12 mb-4" }, "Statistiche armadio"), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6" }, [["Valore del guardaroba", "€ " + value.toLocaleString("it-IT")], ["Costo medio per utilizzo", uses ? "€ " + (value / uses).toFixed(2).replace(".", ",") : "n.d."], ["Capi già indossati", pct + "%"], ["Capi mai usati", never.length]].map(([k, v]) => /* @__PURE__ */ React.createElement("div", { key: k, className: "bg-white rounded-2xl shadow-soft p-4" }, /* @__PURE__ */ React.createElement("p", { className: "serif text-3xl tabular-nums" }, v), /* @__PURE__ */ React.createElement("p", { className: "text-xs text-mute" }, k)))), /* @__PURE__ */ React.createElement("div", { className: "grid lg:grid-cols-2 gap-6" }, /* @__PURE__ */ React.createElement("div", { className: "min-w-0 bg-white rounded-2xl shadow-soft p-5" }, /* @__PURE__ */ React.createElement("h3", { className: "serif text-xl mb-3" }, "I più indossati"), top.map((i) => /* @__PURE__ */ React.createElement("div", { key: i.id, className: "flex items-center gap-3 py-1.5" }, /* @__PURE__ */ React.createElement("div", { className: "w-10 h-10 shrink-0" }, /* @__PURE__ */ React.createElement(Pic, { item: i })), /* @__PURE__ */ React.createElement("div", { className: "flex-1 min-w-0" }, /* @__PURE__ */ React.createElement("p", { className: "text-sm truncate" }, i.name), /* @__PURE__ */ React.createElement("div", { className: "h-1 bg-stone-100 rounded" }, /* @__PURE__ */ React.createElement("div", { className: "h-1 bg-ink rounded", style: { width: i.wears / top[0].wears * 100 + "%" } }))), /* @__PURE__ */ React.createElement("p", { className: "text-xs tabular-nums text-right shrink-0" }, i.wears, "×", /* @__PURE__ */ React.createElement("br", null), /* @__PURE__ */ React.createElement("span", { className: "text-mute" }, "€ ", (i.price / i.wears).toFixed(2).replace(".", ","), "/uso"))))), /* @__PURE__ */ React.createElement("div", { className: "min-w-0 bg-white rounded-2xl shadow-soft p-5" }, /* @__PURE__ */ React.createElement("h3", { className: "serif text-xl mb-1" }, "Mai usati"), /* @__PURE__ */ React.createElement("p", { className: "text-xs text-mute mb-3" }, "Dai una possibilità a questi capi prima di comprarne altri."), !never.length && /* @__PURE__ */ React.createElement("p", { className: "text-sm" }, "Ogni capo è stato usato almeno una volta. Ottimo."), never.map((i) => /* @__PURE__ */ React.createElement("div", { key: i.id, className: "flex items-center gap-3 py-1.5" }, /* @__PURE__ */ React.createElement("div", { className: "w-10 h-10 shrink-0" }, /* @__PURE__ */ React.createElement(Pic, { item: i })), /* @__PURE__ */ React.createElement("p", { className: "text-sm flex-1 min-w-0 truncate" }, i.name), /* @__PURE__ */ React.createElement(Btn, { small: true, onClick: () => onUse(i) }, "Crea outfit"))))), /* @__PURE__ */ React.createElement("div", { className: "bg-white rounded-2xl shadow-soft p-5 mt-6" }, /* @__PURE__ */ React.createElement("h3", { className: "serif text-xl mb-3" }, "La tua palette"), /* @__PURE__ */ React.createElement("div", { className: "flex h-12 rounded-xl overflow-hidden border border-line" }, pal.map(([c, n]) => /* @__PURE__ */ React.createElement("div", { key: c, title: `${c}: ${n}`, style: { flex: n, background: COLORS[c] } }))), /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap gap-x-4 gap-y-1 mt-3 text-xs" }, pal.map(([c, n]) => /* @__PURE__ */ React.createElement("span", { key: c, className: "flex items-center gap-1.5" }, /* @__PURE__ */ React.createElement("i", { className: "w-2.5 h-2.5 rounded-full border border-black/15", style: { background: COLORS[c] } }), c, " ", Math.round(n / items.length * 100), "%")))));
+}
+const NAV = [["armadio", "Armadio", "Shirt"], ["outfit", "Outfit", "LayoutDashboard"], ["ispira", "Ispirazione", "Sparkles"], ["planner", "Planner", "CalendarDays"]];
+function App() {
+  const [data, setData] = useState(load);
+  const [tab, setTab] = useState("armadio");
+  const [board, setBoard] = useState({ ids: ["o1", "t1", "b1", "s3", "a1"], offsets: {} });
+  const [wi, setWi] = useState(0);
+  const weather = WEATHER[wi];
+  const [add, setAdd] = useState(false), [item, setItem] = useState(null), [confirm, setConfirm] = useState(false), [sure, setSure] = useState(false), [toast, setToast] = useState("");
+  const tt = useRef();
+  const say = (m) => {
+    setToast(m);
+    clearTimeout(tt.current);
+    tt.current = setTimeout(() => setToast(""), 2600);
+  };
+  useEffect(() => {
+    if (!save(data)) say("Memoria del browser non disponibile: le modifiche non resteranno dopo la chiusura.");
+  }, [data]);
+  const go = (t) => {
+    setTab(t);
+    scrollTo(0, 0);
+  };
+  const daily = useMemo(() => buildOutfit(data.items, { season: weather.season, outer: weather.t < 20 }), [wi, data.items.length]);
+  const wearOnBoard = (ids) => {
+    setBoard({ ids, offsets: {} });
+    go("outfit");
+  };
+  const complete = (it) => {
+    wearOnBoard(buildOutfit(data.items, { force: it.id, season: it.seasons.includes(weather.season) ? weather.season : it.seasons[0] }));
+    say("Outfit creato intorno a: " + it.name);
+  };
+  const removeItem = (id) => {
+    setData((d) => ({ ...d, items: d.items.filter((i) => i.id !== id), looks: d.looks.map((l) => ({ ...l, items: l.items.filter((x) => x !== id) })).filter((l) => l.items.length) }));
+    setBoard((b) => ({ ...b, ids: b.ids.filter((x) => x !== id) }));
+    setItem(null);
+    say("Capo eliminato");
+  };
+  const reset = () => {
+    setData(DEMO());
+    setBoard({ ids: ["o1", "t1", "b1", "s3", "a1"], offsets: {} });
+    setConfirm(false);
+    say("Dati demo ripristinati");
+  };
+  return /* @__PURE__ */ React.createElement("div", { className: "md:flex min-h-full" }, /* @__PURE__ */ React.createElement("aside", { className: "hidden md:flex w-56 shrink-0 flex-col border-r border-line px-5 py-7 sticky top-0 h-screen" }, /* @__PURE__ */ React.createElement("p", { className: "serif text-3xl leading-none" }, "Atelier ", /* @__PURE__ */ React.createElement("em", null, "AI")), /* @__PURE__ */ React.createElement("p", { className: "text-[11px] uppercase tracking-[.25em] text-mute mt-2" }, "Il mio armadio digitale"), /* @__PURE__ */ React.createElement("nav", { className: "mt-10 flex flex-col gap-1" }, NAV.map(([id, l, ic]) => /* @__PURE__ */ React.createElement("button", { key: id, onClick: () => go(id), "aria-current": tab === id ? "page" : void 0, className: `flex items-center gap-3 px-3 py-2.5 rounded-full text-sm transition ${tab === id ? "bg-ink text-paper" : "hover:bg-black/5"}` }, /* @__PURE__ */ React.createElement(Icon, { name: ic }), l))), /* @__PURE__ */ React.createElement("button", { onClick: () => setConfirm(true), className: "mt-auto flex items-center gap-2 text-xs text-mute hover:text-ink" }, /* @__PURE__ */ React.createElement(Icon, { name: "RotateCcw", size: 14 }), "Ripristina dati demo")), /* @__PURE__ */ React.createElement("main", { className: "flex-1 min-w-0 gutter pt-5 pb-28 md:pb-12 md:!px-8" }, /* @__PURE__ */ React.createElement("div", { className: "md:hidden flex items-center justify-between mb-4" }, /* @__PURE__ */ React.createElement("p", { className: "serif text-2xl" }, "Atelier ", /* @__PURE__ */ React.createElement("em", null, "AI")), /* @__PURE__ */ React.createElement("button", { onClick: () => setConfirm(true), className: "text-xs text-mute flex items-center gap-1" }, /* @__PURE__ */ React.createElement(Icon, { name: "RotateCcw", size: 13 }), "Dati demo")), /* @__PURE__ */ React.createElement("div", { className: "max-w-6xl mx-auto" }, /* @__PURE__ */ React.createElement("div", { className: "rounded-2xl bg-ink text-paper p-4 sm:p-5 mb-8 flex flex-wrap items-center gap-4" }, /* @__PURE__ */ React.createElement("button", { onClick: () => setWi((wi + 1) % WEATHER.length), className: "flex items-center gap-3 text-left", title: "Cambia meteo simulato" }, /* @__PURE__ */ React.createElement(Icon, { name: weather.icon, size: 34 }), /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement("span", { className: "serif text-3xl block leading-none" }, weather.t, "°C"), /* @__PURE__ */ React.createElement("span", { className: "text-xs opacity-70" }, weather.label, " · simulato, tocca per cambiare"))), /* @__PURE__ */ React.createElement("div", { className: "flex-1 min-w-[180px]" }, /* @__PURE__ */ React.createElement("p", { className: "serif text-lg italic" }, "Il look di oggi"), /* @__PURE__ */ React.createElement("div", { className: "flex gap-1.5 mt-1 flex-wrap" }, daily.map((id) => {
+    const i = data.items.find((x) => x.id === id);
+    return i ? /* @__PURE__ */ React.createElement("div", { key: id, title: i.name, className: "w-11 h-11 bg-white rounded-lg p-1 pop" }, /* @__PURE__ */ React.createElement(Pic, { item: i })) : null;
+  })), weather.rain && /* @__PURE__ */ React.createElement("p", { className: "text-xs opacity-70 mt-1" }, "Porta un ombrello.")), /* @__PURE__ */ React.createElement("button", { onClick: () => wearOnBoard(daily), className: "rounded-full bg-paper text-ink px-4 py-2 text-sm active:scale-95" }, "Indossa")), /* @__PURE__ */ React.createElement("div", { key: tab, className: "rise" }, tab === "armadio" && /* @__PURE__ */ React.createElement(Wardrobe, { items: data.items, openAdd: () => setAdd(true), openItem: (i) => {
+    setSure(false);
+    setItem(i);
+  } }), tab === "outfit" && /* @__PURE__ */ React.createElement(
+    Creator,
+    {
+      data,
+      board,
+      setBoard,
+      weather,
+      say,
+      onSaveLook: (l) => {
+        setData((d) => ({ ...d, looks: [l, ...d.looks] }));
+        say("Salvato nel Lookbook");
+      },
+      onDeleteLook: (id) => setData((d) => ({ ...d, looks: d.looks.filter((l) => l.id !== id), plan: Object.fromEntries(Object.entries(d.plan).filter(([, v]) => v !== id)) }))
+    }
+  ), tab === "ispira" && /* @__PURE__ */ React.createElement(
+    Inspire,
+    {
+      data,
+      weather,
+      onWear: wearOnBoard,
+      onBought: (m, v) => {
+        const cat = Object.keys(SHAPES).find((c) => SHAPES[c].some((s) => s[0] === m.shape));
+        setData((d) => ({ ...d, items: [...d.items, { id: uid(), name: m.name, cat, shape: m.shape, color: m.color, hex: COLORS[m.color], seasons: v.season ? [v.season] : [...SEASONS], styles: v.styles.slice(0, 2), price: m.price, wears: 0 }] }));
+        say(m.name + " aggiunto all'armadio");
+      }
+    }
+  ), tab === "planner" && /* @__PURE__ */ React.createElement(Planner, { data, setData, weather, say, onUse: complete })))), /* @__PURE__ */ React.createElement("nav", { className: "md:hidden fixed bottom-0 inset-x-0 z-40 bg-paper/95 backdrop-blur border-t border-line grid grid-cols-4 botnav" }, NAV.map(([id, l, ic]) => /* @__PURE__ */ React.createElement("button", { key: id, onClick: () => go(id), "aria-current": tab === id ? "page" : void 0, className: `flex flex-col items-center gap-0.5 py-2.5 text-[11px] ${tab === id ? "text-ink font-medium" : "text-stone-400"}` }, /* @__PURE__ */ React.createElement(Icon, { name: ic, size: 20 }), l))), add && /* @__PURE__ */ React.createElement(AddModal, { onClose: () => setAdd(false), onSave: (x) => {
+    setData((d) => ({ ...d, items: [...d.items, x] }));
+    setAdd(false);
+    say("Capo aggiunto all'armadio");
+  } }), item && /* @__PURE__ */ React.createElement(Modal, { title: item.name, onClose: () => setItem(null) }, /* @__PURE__ */ React.createElement("div", { className: "grid sm:grid-cols-2 gap-5" }, /* @__PURE__ */ React.createElement("div", { className: "bg-white rounded-2xl shadow-soft aspect-square p-6" }, /* @__PURE__ */ React.createElement(Pic, { item })), /* @__PURE__ */ React.createElement("div", { className: "text-sm space-y-2" }, /* @__PURE__ */ React.createElement("p", null, /* @__PURE__ */ React.createElement("b", { className: "font-medium" }, "Categoria:"), " ", CATS.find((c) => c.id === item.cat).one), /* @__PURE__ */ React.createElement("p", null, /* @__PURE__ */ React.createElement("b", { className: "font-medium" }, "Colore:"), " ", item.color), /* @__PURE__ */ React.createElement("p", null, /* @__PURE__ */ React.createElement("b", { className: "font-medium" }, "Stagioni:"), " ", item.seasons.join(", ") || "n.d."), /* @__PURE__ */ React.createElement("p", null, /* @__PURE__ */ React.createElement("b", { className: "font-medium" }, "Stile:"), " ", item.styles.join(", ") || "n.d."), /* @__PURE__ */ React.createElement("p", null, /* @__PURE__ */ React.createElement("b", { className: "font-medium" }, "Utilizzi:"), " ", item.wears, " · ", /* @__PURE__ */ React.createElement("b", { className: "font-medium" }, "Costo per utilizzo:"), " ", item.wears ? "€ " + (item.price / item.wears).toFixed(2).replace(".", ",") : "mai indossato"), /* @__PURE__ */ React.createElement("div", { className: "flex flex-col gap-2 pt-3" }, /* @__PURE__ */ React.createElement(Btn, { dark: true, onClick: () => {
+    complete(item);
+    setItem(null);
+  } }, /* @__PURE__ */ React.createElement(Icon, { name: "Sparkles", size: 16 }), "Crea un outfit con questo"), sure ? /* @__PURE__ */ React.createElement(Btn, { onClick: () => removeItem(item.id), className: "!border-red-800 text-red-800" }, "Conferma eliminazione") : /* @__PURE__ */ React.createElement(Btn, { onClick: () => setSure(true) }, /* @__PURE__ */ React.createElement(Icon, { name: "Trash2", size: 15 }), "Elimina capo"))))), confirm && /* @__PURE__ */ React.createElement(Modal, { title: "Ripristinare i dati demo?", onClose: () => setConfirm(false) }, /* @__PURE__ */ React.createElement("p", { className: "text-sm mb-4" }, "I capi, i look e il planner che hai creato verranno sostituiti da quelli di esempio."), /* @__PURE__ */ React.createElement("div", { className: "flex gap-2 justify-end" }, /* @__PURE__ */ React.createElement(Btn, { onClick: () => setConfirm(false) }, "Annulla"), /* @__PURE__ */ React.createElement(Btn, { dark: true, onClick: reset }, "Ripristina"))), /* @__PURE__ */ React.createElement("div", { "aria-live": "polite", className: "fixed bottom-20 md:bottom-6 inset-x-0 z-[60] flex justify-center px-4 pointer-events-none" }, toast && /* @__PURE__ */ React.createElement("div", { className: "rise bg-ink text-paper text-sm rounded-full px-5 py-2.5 shadow-lift" }, toast)));
+}
+ReactDOM.createRoot(document.getElementById("root")).render(/* @__PURE__ */ React.createElement(App, null));
+
+</script>
+</body>
+</html>
